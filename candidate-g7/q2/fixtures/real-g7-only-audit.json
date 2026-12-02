@@ -1,0 +1,136 @@
+{
+  "contract": "G7-FINAL-A-R6",
+  "installerSha256": "372241a45f027654532a45c56a63962618a7da02a5decfa5a02cd66c49f215f5",
+  "g7ExeSha256": "1c2b07f63b508dc2e7853d6630521052a5b8b50b75f33fea8491af0406de4152",
+  "g5MainVerified": 38,
+  "bridgeVerified": 3,
+  "g5InstallationCount": 13,
+  "g5InstalledVerified": 13,
+  "g7InstallationCount": 28,
+  "sameCount": 7,
+  "changedCount": 6,
+  "g7OnlyCount": 15,
+  "g5OnlyCount": 0,
+  "g7Only": [
+    {
+      "installRelative": "resources/release/extension/README.md",
+      "sha256": "7862d7912cf9746bd4fcc3ee9b72eea08ba7a29d8cb93a8a468891fbdb5c6b60",
+      "sizeBytes": 580,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/assets/female.wav",
+      "sha256": "640bed256ee07c346963a433761a263e64cd01afc0d51478c7fc9be10bc87614",
+      "sizeBytes": 145080,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/assets/holo.wav",
+      "sha256": "3009a48df42493ced158d17a4d79428466a78895d31e68a401fb9ffd1e3537ea",
+      "sizeBytes": 24740,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/assets/icon128-unread.png",
+      "sha256": "9f4e8f5c3db551af9446e34c4cbf811252808e46f2a270e0c8a2c33b2654fd56",
+      "sizeBytes": 19843,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/assets/icon128.png",
+      "sha256": "3c5d29a5eb60abac04876883286c31cfe865710a4621aeca60ba30b9cee845df",
+      "sizeBytes": 17360,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/assets/icon16-unread.png",
+      "sha256": "217af6e38a462bf1f902061f217ffd7cf7e2fb1a348b63a5aaacff96f60541ad",
+      "sizeBytes": 922,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/assets/icon16.png",
+      "sha256": "0b56b5f2aac29ea5129807a43fbf8624c3340f444d75e5c9d87accf931fedd92",
+      "sizeBytes": 877,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/assets/icon48-unread.png",
+      "sha256": "09a81a4062097af840dacc6edca5acbff964d4a9c39e5b5422927b9c67413523",
+      "sizeBytes": 5005,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/assets/icon48.png",
+      "sha256": "8290dc4ebb28e617cbd904f33f8cdf69495ce015277e2f955491ea445da7416a",
+      "sizeBytes": 4606,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/assets/pulse.wav",
+      "sha256": "f69f5297f8b2768eebebe0c799b3f54634e126bc2900d9312996c9e0743e5002",
+      "sizeBytes": 22094,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/assets/soft.wav",
+      "sha256": "ad745f085c251ca77b5e544f2755748b994af4a2f6324e879153e17d4a324e49",
+      "sizeBytes": 26062,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/offscreen.html",
+      "sha256": "74e7cc4ea70283fa5688f05e29c3ddffc52500871e3ca8b95d20e3649699b3ac",
+      "sizeBytes": 158,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/offscreen.js",
+      "sha256": "17159ad28a5560b74a9283243e05807c8ae6f88b0b02bad18b127a253ddc006d",
+      "sizeBytes": 907,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/tests/background-desktop.cjs",
+      "sha256": "87713c76fbfcae67feba262c279f7026cff03c77093142505770493bf22b1aae",
+      "sizeBytes": 8210,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    },
+    {
+      "installRelative": "resources/release/extension/tests/content-regression.cjs",
+      "sha256": "f0dc70eddfd40062ffc9872409c2da6757416e738d7b32df06a34df23d40f7fb",
+      "sizeBytes": 4619,
+      "g5BackupExists": false,
+      "g5InstalledExists": false,
+      "removalCandidate": true
+    }
+  ]
+}

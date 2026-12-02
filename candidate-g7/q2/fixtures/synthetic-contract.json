@@ -1,0 +1,21 @@
+{
+  "fixtureType": "illustrative-contract-only",
+  "sourceVersion": "1.2.1",
+  "mainCategoryCounts": {
+    "installation": 13,
+    "chrome-extension": 21,
+    "codex": 1,
+    "state": 2,
+    "baseline": 1
+  },
+  "bridgeFileNames": [
+    "finish-alert-bridge.exe",
+    "com.corsenne.finish_alert.json",
+    "bridge-config.json"
+  ],
+  "expectedMainCount": 38,
+  "expectedBridgeCount": 3,
+  "expectedRegistryValueCount": 6,
+  "containsRealMachineData": false,
+  "isRunnableByCurrentPreflight": false
+}
