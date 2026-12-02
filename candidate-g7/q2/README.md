@@ -1,6 +1,6 @@
 # G7-3Q-Q2 — G5 recovery preparation
 
-Status: **Inspect and isolated Simulate PASS on the original development PC**. **Production Restore is NOT IMPLEMENTED. G7 production update is HOLD.**
+Status: **Inspect and isolated Simulate PASS on the original development PC**. **Synthetic Restore PASS (19 tests). Production Restore is NOT IMPLEMENTED. G7 production update is HOLD.**
 
 ## Tracked files
 - `tools/G7-3Q-Q2-Restore-Preflight.ps1`: machine-specific, read-only validation of G5 backup hashes, destination mapping (38 main + 3 Native Bridge), and six registry values; `Simulate` creates an isolated 41-file rehearsal directory. This tool does **not** restore production or install G7.
@@ -34,4 +34,51 @@ Status: **Inspect and isolated Simulate PASS on the original development PC**. *
 - Do not commit actual `hooks.json`, registry exports/snapshots, backup manifests with user paths, real backup files, generated EXE, installers, private notification audio, logs, or production state.
 
 ## On another Windows PC
-Clone/pull the branch to continue source code development, then install Node/Rust/Tauri dependencies. The Q2 preflight **cannot run as-is on another PC** because it expects backups and locations from the original PC. Refactor dependency injection, build synthetic test coverage, and validate a production Restore workflow independently before deployment. Never apply another PC's backups or registry values to your local installation.
+Clone/pull the branch to continue source code development, then install Node/Rust/Tauri dependencies. The Q2 preflight **cannot run as-is on another PC** because it expects backups and locations from the original PC. Use the isolated Synthetic Restore described below. Validate a production Restore workflow independently before deployment. Never apply another PC's backups or registry values to your local installation.
+
+## Synthetic Restore implementation
+
+## 構成
+
+- `tools/G7-3Q-Q2-Restore-Preflight.ps1` は元PC専用の読み取りInspectと隔離Simulateです。既存の動作・契約は変更していません。
+- `tools/restore_engine.py` はSyntheticのInspect、Simulate、Restoreを実行します。Productionは既存PreflightのInspectだけに接続し、その他のモードをHOLDで拒否します。
+- `tools/generate_synthetic_backup.py` は合成バックアップ、合成レジストリ、合成プロセス状態を生成します。実バックアップを読みません。
+- `fixtures/synthetic-contract.json` は件数などの説明用契約です。実機データは含みません。
+- `tests/test_restore_engine.py` は正常系と障害注入の自動テストです。
+
+## 合成実行
+
+Python 3.10以降を使用します。追加パッケージは不要です。Q2ディレクトリで実行してください。
+
+```powershell
+python tools/generate_synthetic_backup.py
+python tools/restore_engine.py --environment Synthetic --mode Inspect --root <生成された絶対パス>
+python tools/restore_engine.py --environment Synthetic --mode Simulate --root <生成された絶対パス>
+python tools/restore_engine.py --environment Synthetic --mode Restore --root <生成された絶対パス>
+python -m unittest discover -s tests -v
+```
+
+生成先は`fixtures/generated/case-*`に固定されます。試験は自分で生成したケースだけを消去します。生成データ、レシート、リハーサルはリポジトリに入れないでください。
+
+## 復元契約
+
+Synthetic Restoreは次の順序で動作します。
+
+1. 合成ルートの位置・マーカー、契約、バックアップ、合成Registry Storeを検証します。
+2. 固定許可リストに41復元先を照合し、重複、パストラバーサル、リパースポイントを拒否します。
+3. 41バックアップファイルのSHA256を確認します。
+4. 合成プロセス状態のG5/G7停止を確認します。実プロセスに触れません。
+5. 復元前の41ファイルとRegistry Store全体をメモリへ退避します。
+6. 41ファイルを一時ファイルから置換します。
+7. Registry Store内の指定6値だけを更新します。
+8. 41ハッシュと6値を再照合し、レシートを`receipts/`へ記録します。全件PASSだけを成功とします。
+
+途中失敗時は退避状態へ戻します。復旧に失敗した場合はレシートの`rollback`を`PARTIAL_FAILURE`として記録し、成功にはしません。無関係なファイルとレジストリ値は更新しません。Chrome拡張のIDを変更する処理はありません。
+
+## 本番環境の境界
+
+Production Inspectは既存のPC固有Preflightをそのまま実行します。元PC以外では前提となるバックアップが存在せず、実行できません。Production Simulate/RestoreはCLI入口で拒否します。実インストール先、実レジストリ、Windows Runキー全体、G5/G7プロセス、G7インストーラ、旧Manage-Release Rollbackを操作するコードパスはありません。
+
+既存のPreflightは38メインファイル（インストール13、Chrome拡張21、Codex Hook 1、リリース管理2、G5基準マニフェスト1）とNative Bridge 3、レジストリ6値を実機上で照合しました。G7候補のUI/通知受入れ6/6、NSISパッケージ監査26リソースハッシュ、隔離リハーサル41/41も従来の記録です。これらは本実装のSynthetic試験結果とは区別してください。
+
+実際のフル本番復旧、G5再起動と通知確認は別工程です。G7本番更新のHOLDを維持します。
