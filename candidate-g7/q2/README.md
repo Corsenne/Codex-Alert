@@ -1,6 +1,23 @@
 # G7-3Q-Q2 — G5 recovery preparation
 
-Status: **Inspect and isolated Simulate PASS on the original development PC**. **Synthetic Restore PASS (19 tests). Production Restore is NOT IMPLEMENTED. G7 production update is HOLD.**
+Status: **Q2P Production形式の合成復元エンジン実装済み。実Production RestoreとG7正式インストールはHOLD。** 既存Q2 Synthetic Restoreは19テストを維持。
+
+## Q2P Production形式の隔離復元
+
+`tools/production_restore_engine.py` は既存Preflightの38メインレコード（`source`、`relative`、`sha256`）と3 Bridgeレコード（`name`、`sha256`）の形を検証します。復元先は`relative`からカテゴリ別固定ルートを使って独立に構築し、`source`との一致を確認します。実ファイル名が確認できないinstallationとchrome-extensionは固定名リストを仮定せず、Preflightと同じカテゴリ、件数、パス範囲、source照合で制約します。codex、state、baseline、bridgeはPreflightの名前制約を使います。
+
+`tools/generate_production_fixture.py` が生成する`fixtures/generated/q2p-case-*`だけが実行可能な書き込み範囲です。仮想Windowsパスと全ファイル内容は架空です。実バックアップ、実レジストリ、実プロセスは読み書きしません。Registry Adapterは元スナップショット形式から指定6値を合成Registry Storeに反映します。Runの他アプリ値、他のファイル、Chrome拡張IDは変更しません。
+
+```powershell
+python tools/generate_production_fixture.py
+python tools/production_restore_engine.py --environment Synthetic --mode Inspect --root <生成された絶対パス>
+python tools/production_restore_engine.py --environment Synthetic --mode Plan --root <生成された絶対パス>
+python tools/production_restore_engine.py --environment Synthetic --mode Rehearse --root <生成された絶対パス>
+python tools/production_restore_engine.py --environment Synthetic --mode Restore --root <生成された絶対パス>
+python -m unittest discover -s tests -v
+```
+
+`Restore`は合成ルートのマーカーを要求し、排他ロック、事前ハッシュ検証、プロセス状態検査、変更前退避、書き込み後検証、失敗時補償、ジャーナルとレシートを実行します。途中状態または不明な残余物を検出すると停止します。`--environment Production` はすべてのモードで拒否され、承認文字列、引数、環境変数で解除できません。既存PreflightのProduction Inspectは既存スクリプトのままです。
 
 ## Tracked files
 - `tools/G7-3Q-Q2-Restore-Preflight.ps1`: machine-specific, read-only validation of G5 backup hashes, destination mapping (38 main + 3 Native Bridge), and six registry values; `Simulate` creates an isolated 41-file rehearsal directory. This tool does **not** restore production or install G7.
@@ -77,7 +94,7 @@ Synthetic Restoreは次の順序で動作します。
 
 ## 本番環境の境界
 
-Production Inspectは既存のPC固有Preflightをそのまま実行します。元PC以外では前提となるバックアップが存在せず、実行できません。Production Simulate/RestoreはCLI入口で拒否します。実インストール先、実レジストリ、Windows Runキー全体、G5/G7プロセス、G7インストーラ、旧Manage-Release Rollbackを操作するコードパスはありません。
+既存Q2エンジンのProduction Inspectは既存のPC固有Preflightをそのまま実行します。元PC以外では前提となるバックアップが存在せず、実行できません。既存Q2のProduction Simulate/RestoreはCLI入口で拒否します。Q2P新エンジンはProduction指定の全モードを拒否します。実インストール先、実レジストリ、Windows Runキー全体、G5/G7プロセス、G7インストーラ、旧Manage-Release Rollbackを操作するコードパスはありません。
 
 既存のPreflightは38メインファイル（インストール13、Chrome拡張21、Codex Hook 1、リリース管理2、G5基準マニフェスト1）とNative Bridge 3、レジストリ6値を実機上で照合しました。G7候補のUI/通知受入れ6/6、NSISパッケージ監査26リソースハッシュ、隔離リハーサル41/41も従来の記録です。これらは本実装のSynthetic試験結果とは区別してください。
 
