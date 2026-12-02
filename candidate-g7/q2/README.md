@@ -2,13 +2,41 @@
 
 Status: **Q2P Production形式の合成復元エンジン実装済み。実Production RestoreとG7正式インストールはHOLD。** 既存Q2 Synthetic Restoreは19テストを維持。
 
+## FINAL-A/B/C（2026-12-02）
+
+`fixtures/real-g7-only-audit.json`は、指定の実インストーラとR2展開物、G5メイン38件＋Bridge3件を読み取り専用で再ハッシュして得た監査記録です。実G7_ONLY 15件のインストール相対パス・SHA256・サイズ・G5側の不在を記録し、個人パスやファイル内容は含めません。`tools/audit_real_package.py`で再生成できます。`tools/g7_residual.py`がこの15件をR5固定照合形式へ変換し、`production_restore_engine.py`は実監査記録がfixtureに存在するとき、その固定リストとの一致を追加検証します。
+
+`tools/run_audited_rehearsal.py`は元ファイルを読み取り、マーカー付きの使い捨て合成fixtureへコピーして15件除去・41件復元・合成Registry 6値を検証します。元ファイルを再監査し、fixtureは成功・失敗に関係なく削除します。元G5バックアップの内容を含む一時fixtureは`fixtures/generated/`から外へ出さず、Gitに登録しません。
+
+```powershell
+python tools/audit_real_package.py --output fixtures/real-g7-only-audit.json
+python tools/run_audited_rehearsal.py
+python -m unittest discover -s tests -q
+```
+
+NSISの静的監査対象は`desktop/src-tauri/tauri.conf.json`、`windows/release-hooks.nsh`、既存R2展開物とビルド記録です。`currentUser`とPOSTINSTALLの自動統合無効を確認できます。実インストール・アンインストールのファイル削除、Run/Uninstall登録、WebView2の副作用は、検証済み使い捨てVMがないためHOLDです。
+
+性能ツール`tools/performance_probe.py`は起動済みG7の実行ファイルSHA256を監査値と照合し、親子関係を確認したWebView2だけを合算します。アプリ起動や通知注入はしません。隔離環境で安全な通知経路が用意できた場合、idle、notification、anna、leo、recovery、repeatedの6段階を同一PIDで採取し、`tools/performance_gate.py`で暫定目標を判定します。
+
+```powershell
+python tools/performance_probe.py --phase idle --samples 30 --interval 1 --output measurements/idle.json
+python tools/performance_probe.py --phase notification --samples 30 --interval 1 --baseline measurements/idle.json --output measurements/notification.json
+python tools/performance_probe.py --phase anna --samples 30 --interval 1 --baseline measurements/idle.json --output measurements/anna.json
+python tools/performance_probe.py --phase leo --samples 30 --interval 1 --baseline measurements/idle.json --output measurements/leo.json
+python tools/performance_probe.py --phase recovery --samples 30 --interval 1 --baseline measurements/idle.json --peak measurements/notification.json --output measurements/recovery.json
+python tools/performance_probe.py --phase repeated --samples 61 --interval 10 --baseline measurements/idle.json --output measurements/repeated.json
+python tools/performance_gate.py measurements
+```
+
+`measurements/`はGit管理外に作成してください。通知、Anna、Leo、繰り返し通知の各段階は検証済み隔離経路でのみ実施します。ツールは各段階のUTC時刻、サンプル数、CPU・Private Bytes・Working Setの平均と最大、子プロセス数、メモリ増減を記録します。目標は待機100MB以下・通知150MB以下・待機CPU平均1%未満、通知後の回復、10分以上での継続増加と子プロセス増殖なしです。現在は起動済みG7がなく、実測はHOLDです。
+
 ## Q2P Production形式の隔離復元
 
 ### R5 G7専用残余ファイル
 
 R5ではG5のinstallation 13件とG7展開済みアプリ28件の`name`・`sha256`マニフェストを比較し、SAME 7件、CHANGED 6件、G7_ONLY 15件、G5_ONLY 0件を要求します。差分から生成した15件の名前・SHA256固定照合記録`g7-only-approved.json`と一致する場合だけ、合成installation内の該当ファイルを除去します。15件のハッシュが異なる場合、未知ファイルがある場合、リパースポイントや一部だけ除去済みの場合はHOLDです。15件を変更前に退避し、41件復元または6値更新で失敗したときは元へ戻します。レシートには除去数と残存検証数、ジャーナルには除去・補償結果を記録します。
 
-R5用fixtureは`python tools/generate_production_fixture.py --with-g7`（Q2ディレクトリで実行）で作れます。実際の監査済み15件の名前・SHA256はこのリポジトリに収録されていないため、fixtureの名前はすべて架空です。実Productionの除去リストを推測で埋めず、Production Restore禁止を維持します。既存R01 fixtureと54テストは残余監査マニフェストなしの契約として維持します。
+R5用fixtureは`python tools/generate_production_fixture.py --with-g7`（Q2ディレクトリで実行）で作れます。このfixtureの名前と内容は架空で、上記の実監査済み15件とは区別します。Production Restore禁止を維持します。既存R01 fixtureと54テストは残余監査マニフェストなしの契約として維持します。
 
 `tools/production_restore_engine.py` は既存Preflightの38メインレコード（`source`、`relative`、`sha256`）と3 Bridgeレコード（`name`、`sha256`）の形を検証します。復元先は`relative`からカテゴリ別固定ルートを使って独立に構築し、`source`との一致を確認します。実ファイル名が確認できないinstallationとchrome-extensionは固定名リストを仮定せず、Preflightと同じカテゴリ、件数、パス範囲、source照合で制約します。codex、state、baseline、bridgeはPreflightの名前制約を使います。
 

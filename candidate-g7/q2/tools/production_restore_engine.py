@@ -229,6 +229,9 @@ def residual_plan(root, main, entries, updates, store):
     diff = g7_residual.difference(g5, audit.get("files"), fail)
     if approved.get("files") != diff["g7Only"]:
         fail("RESIDUAL_FIXED_LIST_MISMATCH")
+    real_audit_path = child(root, "backup/real-g7-only-audit.json")
+    if real_audit_path.exists() and g7_residual.real_approved(load(real_audit_path), fail) != approved["files"]:
+        fail("REAL_AUDIT_APPROVAL_MISMATCH")
     installation = child(root, "destinations/installation")
     allowed = {r["name"].casefold() for r in g5 + audit["files"]}
     if installation.exists():

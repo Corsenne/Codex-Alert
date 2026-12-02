@@ -43,3 +43,33 @@ def difference(g5, g7, bad):
 def frozen_only(g5, g7, bad):
     """Create the 15-record fixed list from explicit audit inputs, not filenames alone."""
     return difference(g5, g7, bad)["g7Only"]
+
+
+def real_approved(audit, bad):
+    """Translate the read-only package audit into R5's name+hash approval shape."""
+    if not isinstance(audit, dict) or audit.get("contract") != "G7-FINAL-A-R6" or audit.get("g7OnlyCount") != 15:
+        bad("REAL_AUDIT_INVALID")
+    records = audit.get("g7Only")
+    if not isinstance(records, list) or len(records) != 15:
+        bad("REAL_AUDIT_INVALID")
+    result = []
+    for record in records:
+        if (not isinstance(record, dict) or record.get("g5BackupExists") is not False
+                or record.get("g5InstalledExists") is not False
+                or record.get("removalCandidate") is not True
+                or not isinstance(record.get("sizeBytes"), int) or record["sizeBytes"] < 0):
+            bad("REAL_AUDIT_INVALID")
+        result.append({"name": record.get("installRelative"), "sha256": record.get("sha256")})
+    # Reuse the same path/hash/duplicate checks as the 28-file comparison.
+    names = set()
+    for item in result:
+        name, sha = item["name"], item["sha256"]
+        if (not isinstance(name, str) or not name or name.startswith(("/", "\\")) or ":" in name
+                or any(p in ("", ".", "..") for p in re.split(r"[\\/]", name))
+                or not isinstance(sha, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", sha)):
+            bad("REAL_AUDIT_INVALID")
+        key = name.replace("\\", "/").casefold()
+        if key in names:
+            bad("REAL_AUDIT_INVALID")
+        names.add(key)
+    return sorted(result, key=lambda item: item["name"])
