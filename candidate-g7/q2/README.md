@@ -4,6 +4,12 @@ Status: **Q2P Production形式の合成復元エンジン実装済み。実Produ
 
 ## Q2P Production形式の隔離復元
 
+### R5 G7専用残余ファイル
+
+R5ではG5のinstallation 13件とG7展開済みアプリ28件の`name`・`sha256`マニフェストを比較し、SAME 7件、CHANGED 6件、G7_ONLY 15件、G5_ONLY 0件を要求します。差分から生成した15件の名前・SHA256固定照合記録`g7-only-approved.json`と一致する場合だけ、合成installation内の該当ファイルを除去します。15件のハッシュが異なる場合、未知ファイルがある場合、リパースポイントや一部だけ除去済みの場合はHOLDです。15件を変更前に退避し、41件復元または6値更新で失敗したときは元へ戻します。レシートには除去数と残存検証数、ジャーナルには除去・補償結果を記録します。
+
+R5用fixtureは`python tools/generate_production_fixture.py --with-g7`（Q2ディレクトリで実行）で作れます。実際の監査済み15件の名前・SHA256はこのリポジトリに収録されていないため、fixtureの名前はすべて架空です。実Productionの除去リストを推測で埋めず、Production Restore禁止を維持します。既存R01 fixtureと54テストは残余監査マニフェストなしの契約として維持します。
+
 `tools/production_restore_engine.py` は既存Preflightの38メインレコード（`source`、`relative`、`sha256`）と3 Bridgeレコード（`name`、`sha256`）の形を検証します。復元先は`relative`からカテゴリ別固定ルートを使って独立に構築し、`source`との一致を確認します。実ファイル名が確認できないinstallationとchrome-extensionは固定名リストを仮定せず、Preflightと同じカテゴリ、件数、パス範囲、source照合で制約します。codex、state、baseline、bridgeはPreflightの名前制約を使います。
 
 `tools/generate_production_fixture.py` が生成する`fixtures/generated/q2p-case-*`だけが実行可能な書き込み範囲です。仮想Windowsパスと全ファイル内容は架空です。実バックアップ、実レジストリ、実プロセスは読み書きしません。Registry Adapterは元スナップショット形式から指定6値を合成Registry Storeに反映します。Runの他アプリ値、他のファイル、Chrome拡張IDは変更しません。

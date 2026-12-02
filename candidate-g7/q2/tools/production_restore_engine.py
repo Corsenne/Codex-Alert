@@ -14,6 +14,8 @@ import shutil
 import sys
 import uuid
 
+import g7_residual
+
 Q2 = Path(__file__).resolve().parents[1]
 BASE = Q2 / "fixtures" / "generated"
 MARKER = ".q2p-synthetic-root"
@@ -208,7 +210,51 @@ def prepare(root):
     state = load(child(root, "process-state.json"))
     if state.get("g5Running") is not False or state.get("g7Running") is not False:
         fail("PROCESS_RUNNING_OR_UNKNOWN")
-    return {"entries": entries, "updates": updates, "store": store}
+    residual = residual_plan(root, main, entries, updates, store)
+    return {"entries": entries, "updates": updates, "store": store, "residual": residual}
+
+
+def residual_plan(root, main, entries, updates, store):
+    audit_path = child(root, "backup/g7-install-manifest.json")
+    fixed_path = child(root, "backup/g7-only-approved.json")
+    if not audit_path.exists() and not fixed_path.exists():
+        return None  # R01 fixture: the 54 original tests retain their contract.
+    if not audit_path.is_file() or not fixed_path.is_file():
+        fail("RESIDUAL_AUDIT_INCOMPLETE")
+    audit, approved = load(audit_path), load(fixed_path)
+    if audit.get("gate") != "Q2P-R5-G7-AUDIT" or approved.get("gate") != "Q2P-R5-FROZEN-15":
+        fail("RESIDUAL_AUDIT_INVALID")
+    g5 = [{"name": "/".join(relative_parts(r["relative"])[1:]), "sha256": r["sha256"]}
+          for r in main["files"] if relative_parts(r["relative"])[0] == "installation"]
+    diff = g7_residual.difference(g5, audit.get("files"), fail)
+    if approved.get("files") != diff["g7Only"]:
+        fail("RESIDUAL_FIXED_LIST_MISMATCH")
+    installation = child(root, "destinations/installation")
+    allowed = {r["name"].casefold() for r in g5 + audit["files"]}
+    if installation.exists():
+        for p in installation.rglob("*"):
+            no_reparse(p)
+            if p.is_file() and p.relative_to(installation).as_posix().casefold() not in allowed:
+                fail("UNKNOWN_INSTALLATION_FILE")
+    removals = [(child(installation, r["name"]), r["sha256"]) for r in diff["g7Only"]]
+    present = [p.exists() for p, _ in removals]
+    if any(present) and not all(present):
+        fail("PARTIAL_RESIDUAL_STATE")
+    if all(present):
+        for p, expected in removals:
+            if not p.is_file() or digest(p) != expected:
+                fail("RESIDUAL_SHA256_MISMATCH")
+        for item in diff["same"] + diff["changed"]:
+            p = child(installation, item["name"])
+            if not p.is_file() or digest(p) != item["sha256"]:
+                fail("G7_INSTALL_SHA256_MISMATCH")
+        return {"entries": removals, "alreadyClean": False, "diff": diff}
+    # A repeated run is allowed only after a complete G5 restoration.
+    if any(not dest.is_file() or digest(dest) != expected for _, dest, expected in entries):
+        fail("PARTIAL_RESIDUAL_STATE")
+    if any(store[section].get(name) != value for (section, name), value in updates.items()):
+        fail("PARTIAL_RESIDUAL_STATE")
+    return {"entries": removals, "alreadyClean": True, "diff": diff}
 
 
 def _entry(record, category, source, dest, seen, counts, entries):
@@ -265,7 +311,10 @@ def run(root, mode, environment="Synthetic", fault=None):
         plan = prepare(root)
         if mode in ("Inspect", "Plan"):
             return {"status": "PASS", "mode": mode, "files": 41, "registryValues": 6,
-                    "changes": [str(x[1].relative_to(root)) for x in plan["entries"]] if mode == "Plan" else None}
+                    "g7Only": len(plan["residual"]["entries"]) if plan["residual"] else 0,
+                    "changes": [str(x[1].relative_to(root)) for x in plan["entries"]] if mode == "Plan" else None,
+                    "remove": [str(x[0].relative_to(root)) for x in plan["residual"]["entries"]]
+                    if mode == "Plan" and plan["residual"] and not plan["residual"]["alreadyClean"] else []}
         if mode == "Rehearse":
             for source, dest, expected in plan["entries"]:
                 rehearsal = child(root, "rehearsal/" + str(dest.relative_to(root)))
@@ -284,19 +333,35 @@ def execute(root, plan, fault):
     if any(dest.exists() and not dest.is_file() for _, dest, _ in plan["entries"]):
         fail("FILE_CONFLICT")
     before = [(dest, dest.read_bytes() if dest.exists() else None) for _, dest, _ in plan["entries"]]
+    residual = plan["residual"]
+    removed_before = [(p, p.read_bytes() if p.exists() else None) for p, _ in residual["entries"]] if residual else []
     old_store = store_path.read_bytes()
-    needed = sum(len(data or b"") for _, data in before) + sum(source.stat().st_size for source, _, _ in plan["entries"])
+    needed = (sum(len(data or b"") for _, data in before + removed_before)
+              + sum(source.stat().st_size for source, _, _ in plan["entries"]))
     if fault == "space" or shutil.disk_usage(root).free < needed:
         fail("INSUFFICIENT_SPACE")
     if fault in ("permission", "lock"):
         fail("PERMISSION_DENIED" if fault == "permission" else "FILE_LOCKED")
     receipt = {"status": "FAIL", "mode": "Restore", "filesVerified": 0, "registryValuesVerified": 0,
+               "residualRemoved": 0, "residualVerifiedAbsent": 0,
                "rollback": "NOT_NEEDED", "error": None}
     active = child(root, "journal/active.json")
-    record(root, "journal", {"event": "PREVALIDATED", "files": 41, "registryValues": 6})
+    record(root, "journal", {"event": "PREVALIDATED", "files": 41, "registryValues": 6,
+                              "g7Only": len(removed_before)})
     atomic(active, b'{"state":"WRITING"}\n')
     changed = False
     try:
+        if residual and not residual["alreadyClean"]:
+            for index, (path, expected) in enumerate(residual["entries"]):
+                no_reparse(path)
+                if digest(path) != expected:
+                    fail("RESIDUAL_SHA256_MISMATCH")
+                path.unlink()
+                changed = True
+                receipt["residualRemoved"] += 1
+                if fault in ("residual_copy", "residual_rollback") and index == 4:
+                    fail("INJECTED_RESIDUAL_FAILURE")
+            record(root, "journal", {"event": "RESIDUAL_REMOVED", "count": 15})
         for index, (source, dest, _) in enumerate(plan["entries"]):
             no_reparse(source)
             no_reparse(dest)
@@ -321,6 +386,12 @@ def execute(root, plan, fault):
             if actual[section].get(name) != value:
                 fail("POST_RESTORE_REGISTRY_MISMATCH")
             receipt["registryValuesVerified"] += 1
+        if residual:
+            for path, _ in residual["entries"]:
+                no_reparse(path)
+                if path.exists():
+                    fail("RESIDUAL_REMAINING")
+                receipt["residualVerifiedAbsent"] += 1
         receipt["status"] = "PASS"
     except Exception as exc:
         receipt["error"] = str(exc)
@@ -340,12 +411,22 @@ def execute(root, plan, fault):
                 atomic(store_path, old_store)
             except OSError as rollback_error:
                 errors.append(f"registry:{rollback_error.__class__.__name__}")
+            for index, (path, data) in enumerate(removed_before):
+                if data is not None:
+                    try:
+                        if fault == "residual_rollback" and index == 0:
+                            raise PermissionError("injected residual rollback failure")
+                        atomic(path, data)
+                    except OSError as rollback_error:
+                        errors.append(f"residual:{rollback_error.__class__.__name__}")
             receipt["rollback"] = "PARTIAL_FAILURE" if errors else "PASS"
             if errors:
                 receipt["rollbackErrors"] = errors
-        record(root, "journal", {"event": "FAILED", "error": receipt["error"], "rollback": receipt["rollback"]})
+        record(root, "journal", {"event": "FAILED", "error": receipt["error"], "rollback": receipt["rollback"],
+                                 "residualRemoved": receipt["residualRemoved"]})
     else:
-        record(root, "journal", {"event": "VERIFIED", "files": 41, "registryValues": 6})
+        record(root, "journal", {"event": "VERIFIED", "files": 41, "registryValues": 6,
+                                 "residualAbsent": receipt["residualVerifiedAbsent"]})
     record(root, "receipts", receipt)
     if receipt["rollback"] != "PARTIAL_FAILURE":
         active.unlink(missing_ok=True)

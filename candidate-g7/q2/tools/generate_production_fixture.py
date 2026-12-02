@@ -7,6 +7,7 @@ from pathlib import Path
 import uuid
 
 import production_restore_engine as engine
+import g7_residual
 
 
 def write_json(path, value):
@@ -14,7 +15,7 @@ def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def generate():
+def generate(with_g7=False):
     engine.BASE.mkdir(parents=True, exist_ok=True)
     root = engine.BASE / ("q2p-case-" + uuid.uuid4().hex)
     root.mkdir()
@@ -69,8 +70,31 @@ def generate():
     })
     write_json(root / "process-state.json", {"g5Running": False, "g7Running": False})
     (root / "destinations/unrelated.txt").write_text("preserve", encoding="utf-8")
+    if with_g7:
+        g5 = [{"name": record["relative"].split("/", 1)[1], "sha256": record["sha256"]}
+              for record in main if record["relative"].startswith("installation/")]
+        g7 = []
+        for index, record in enumerate(g5):
+            name = record["name"]
+            dest = root / "destinations/installation" / name
+            data = (root / "backup/main/installation" / name).read_bytes() if index < 7 else (
+                "Q2P invented changed G7: " + name + "\n").encode()
+            dest.write_bytes(data)
+            g7.append({"name": name, "sha256": hashlib.sha256(data).hexdigest()})
+        for index in range(15):
+            name = f"fixture-g7-only-{index:02d}.bin"
+            data = ("Q2P invented G7 only: " + name + "\n").encode()
+            (root / "destinations/installation" / name).write_bytes(data)
+            g7.append({"name": name, "sha256": hashlib.sha256(data).hexdigest()})
+        approved = g7_residual.frozen_only(g5, g7, engine.fail)
+        write_json(root / "backup/g7-install-manifest.json", {"gate": "Q2P-R5-G7-AUDIT", "files": g7})
+        write_json(root / "backup/g7-only-approved.json", {"gate": "Q2P-R5-FROZEN-15", "files": approved})
     return root
 
 
 if __name__ == "__main__":
-    print(generate())
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--with-g7", action="store_true", help="include synthetic R5 G7 audit and residuals")
+    args = parser.parse_args()
+    print(generate(with_g7=args.with_g7))
