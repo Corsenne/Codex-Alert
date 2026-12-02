@@ -16,7 +16,9 @@ python -m unittest discover -s tests -q
 
 NSISの静的監査対象は`desktop/src-tauri/tauri.conf.json`、`windows/release-hooks.nsh`、既存R2展開物とビルド記録です。`currentUser`とPOSTINSTALLの自動統合無効を確認できます。実インストール・アンインストールのファイル削除、Run/Uninstall登録、WebView2の副作用は、検証済み使い捨てVMがないためHOLDです。
 
-性能ツール`tools/performance_probe.py`は起動済みG7の実行ファイルSHA256を監査値と照合し、親子関係を確認したWebView2だけを合算します。アプリ起動や通知注入はしません。隔離環境で安全な通知経路が用意できた場合、idle、notification、anna、leo、recovery、repeatedの6段階を同一PIDで採取し、`tools/performance_gate.py`で暫定目標を判定します。
+性能ツール`tools/performance_probe.py`は起動済みG7の実行ファイルSHA256を監査値と照合し、PIDと生成時刻で親子関係を確認したWebView2だけを合算します。WebView2のbrowser、renderer、GPU、utility等の役割別メモリも記録します。アプリ起動や通知注入はしません。隔離環境で安全な通知経路が用意できた場合、idle、notification、anna、leo、recovery、repeatedの6段階を同一PID・生成時刻で採取し、`tools/performance_gate.py`で暫定目標を判定します。今回の計測是正と軽量化判断は`G7-PERF-3-REPORT.md`を参照してください。
+
+G7-PERF-5では、G7から起動した別アプリの子孫WebView2がG7群へ混入し得る点を是正しました。G7からWebView2だけでつながる枝を合算し、他アプリを経由する枝の根名・件数・WebView2数は別枠で記録します。提示された33件の内訳と185.7MiBは是正後の再測定まで確定扱いしません。詳細は`G7-PERF-5-REPORT.md`を参照してください。
 
 ```powershell
 python tools/performance_probe.py --phase idle --samples 30 --interval 1 --output measurements/idle.json
